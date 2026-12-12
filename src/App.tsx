@@ -5,12 +5,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
-import useLenis from "@/hooks/use-lenis";
 
 const queryClient = new QueryClient();
 
 const App = () => {
-  useLenis();
 
   return (
     <QueryClientProvider client={queryClient}>

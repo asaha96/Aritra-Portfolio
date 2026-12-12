@@ -112,7 +112,7 @@ function Experience() {
       </h4>
       <div className="rows">
         <div>
-          <b>Vene Health</b>Founder · Backed by 007
+          <b>Vene Health</b>Founder · Backed by a16z Speedrun
         </div>
         <div>
           <b>xAI</b>Member of Technical Staff (MTS)
@@ -218,7 +218,7 @@ export default function Sections({
     <>
       <img className="portrait" alt="" src="/explorer.svg" />
       <h3>Aritra Saha</h3>
-      <p>I’m the founder of Vene Health, backed by 007.</p>
+      <p>I’m the founder of Vene Health, backed by a16z Speedrun.</p>
       <p>
         Previously, I was a member of technical staff at xAI, a machine learning
         engineer at Apple, and a software engineer at Siemens.

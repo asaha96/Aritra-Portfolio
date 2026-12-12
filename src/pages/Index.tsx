@@ -363,7 +363,8 @@ export default function Index() {
                     </div>
                     <h4>Controls</h4>
                     <p>
-                      Walk onto an island to open its section, or tap its label.
+                      Walk to an outer island to open its section. Tap any label
+                      to open it directly, including About me.
                       Drag the map to orbit. Drag Jupiter to spin it. Pinch or
                       scroll to zoom.
                     </p>

@@ -254,6 +254,8 @@ export function createGame(
     if (idx < 0 || idx === occupied) return;
     if (idx === starTarget && stars[idx].visible && route.length) return;
     occupied = idx;
+    // Keep the central hub clear when crossing between islands.
+    if (idx === 0) return;
     if (
       current < 0 &&
       (destination === null || destination === idx) &&

@@ -183,15 +183,15 @@ export default function Index() {
           <img src="/explorer.svg" alt="" />
           <span>
             <strong>Aritra Saha</strong>
-            <small>Software Engineer</small>
+            <small>Founder, Vene Health</small>
           </span>
         </button>
         <div className="actions">
           <button
             className="round audio"
             onClick={toggleAudio}
-            aria-label={audio ? "Mute sounds" : "Enable sounds"}
-            title={audio ? "Mute sounds" : "Enable sounds"}
+            aria-label={audio ? "Mute sound effects" : "Enable sound effects"}
+            title={audio ? "Mute sound effects" : "Enable sound effects"}
           >
             {audio ? <Volume2 /> : <VolumeX />}
           </button>
@@ -363,16 +363,17 @@ export default function Index() {
                     </div>
                     <h4>Controls</h4>
                     <p>
-                      Tap the ground to walk or select a station to visit. Drag
-                      to orbit. Pinch or scroll to zoom.
+                      Walk onto an island to open its section, or tap its label.
+                      Drag the map to orbit. Drag Jupiter to spin it. Pinch or
+                      scroll to zoom.
                     </p>
                     <p>
-                      Use WASD or the arrow keys to move, Space to jump and E to
-                      enter a nearby station. Escape returns to the map.
+                      Use WASD or the arrow keys to move and Space to jump.
+                      Escape closes a section. Press E to reopen it nearby.
                     </p>
                     <div className="links">
                       <button onClick={toggleAudio}>
-                        Sound {audio ? "on" : "off"}
+                        Sound effects {audio ? "on" : "off"}
                       </button>
                       <button onClick={() => setPaused(!paused)}>
                         {paused ? "Resume motion" : "Pause motion"}

@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   GraduationCap,
   BriefcaseBusiness,
-  Radio,
   BookOpen,
 } from "lucide-react";
 import { projects } from "./projects";
@@ -109,17 +108,20 @@ function Experience() {
     <>
       <h4>
         <BriefcaseBusiness />
-        Engineering
+        Work
       </h4>
       <div className="rows">
         <div>
-          <b>xAI</b>Software Engineer
+          <b>Vene Health</b>Founder · Backed by 007
         </div>
         <div>
-          <b>Apple</b>Machine Learning Engineering Intern
+          <b>xAI</b>Member of Technical Staff (MTS)
         </div>
         <div>
-          <b>Siemens</b>Software Engineering Intern
+          <b>Apple</b>Machine Learning Engineer
+        </div>
+        <div>
+          <b>Siemens</b>Software Engineer
           <p>
             Built Python and SQL tools for bulk Snowflake edits and an Azure
             chatbot for SAP support.
@@ -215,27 +217,18 @@ export default function Sections({
   return (
     <>
       <img className="portrait" alt="" src="/explorer.svg" />
-      <h3>Hey, I’m Aritra.</h3>
+      <h3>Aritra Saha</h3>
+      <p>I’m the founder of Vene Health, backed by 007.</p>
       <p>
-        I’m a software engineer in Atlanta studying computer science at Georgia
-        Tech. I work on AI, data systems, and the interfaces people use to make
-        decisions.
-      </p>
-      <p>
-        My projects range from a private study assistant for Georgia Tech
-        students to a 3D simulator that lets firefighters rehearse emergencies
-        in real buildings.
+        Previously, I was a member of technical staff at xAI, a machine learning
+        engineer at Apple, and a software engineer at Siemens.
       </p>
       <div className="links">
         <button onClick={() => go(2)}>
-          Explore projects <ArrowRight size={17} />
+          Projects <ArrowRight size={17} />
         </button>
         <Resume />
       </div>
-      <h4>
-        <Radio />
-        Find me
-      </h4>
       <div className="rows">
         {[1, 3, 4].map((i) => (
           <button key={i} onClick={() => go(i)}>

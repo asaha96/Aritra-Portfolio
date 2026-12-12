@@ -137,6 +137,7 @@ export function createGame(
     camera.lookAt(focus);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    space.gasGiant.update(time, angle, tilt);
     space.backdrop.quaternion.copy(camera.quaternion);
     space.backdrop.position.copy(focus);
     const parallaxX = Math.sin(angle) * 2.31 + focus.x * 0.128;
@@ -231,11 +232,45 @@ export function createGame(
         );
     return { spot, region, best };
   }
+  // The explorer spawns at About. Entering a new station arms the panel
+  // once, and walking back out past the bridge posts re-arms it.
+  let occupied = 0;
+  let destination: number | null = null;
+  let starTarget = -1;
+  function updateStation() {
+    if (
+      occupied >= 0 &&
+      feet.distanceTo(center[occupied]) > lands[occupied].r * 0.93
+    )
+      occupied = -1;
+
+    const idx = center.findIndex(
+      (c, i) => feet.distanceTo(c) <= lands[i].r * 0.79,
+    );
+    if (idx !== near) {
+      near = idx;
+      events.near(idx);
+    }
+    if (idx < 0 || idx === occupied) return;
+    if (idx === starTarget && stars[idx].visible && route.length) return;
+    occupied = idx;
+    if (
+      current < 0 &&
+      (destination === null || destination === idx) &&
+      !document.querySelector("dialog[open]")
+    ) {
+      events.open(idx);
+    }
+  }
+
   // Waypoints around the landing pads keep the explorer on the visible paths.
-  function travel(dest: T.Vector3) {
+  function travel(dest: T.Vector3, collectFirst = false) {
     const a = walkable(feet),
       b = walkable(dest);
     route = [];
+    // Ignore transit through the hub and trips started by a section link.
+    destination = current >= 0 ? -1 : b.region;
+    starTarget = collectFirst ? b.region : -1;
     function around(i: number, to: T.Vector3) {
       const from = route.at(-1) ?? feet,
         hub = buildingsAt[i];
@@ -317,6 +352,8 @@ export function createGame(
     let speed = 5.45;
     const manual = dir.lengthSq() > 0;
     if (manual) {
+      destination = null;
+      starTarget = -1;
       route = [];
       walking = true;
       dir.applyAxisAngle(new V(0, 1, 0), angle);
@@ -363,11 +400,7 @@ export function createGame(
           events.collect(i);
         }
       });
-      const idx = center.findIndex((c) => feet.distanceTo(c) < 2.36);
-      if (idx !== near) {
-        near = idx;
-        events.near(idx);
-      }
+      updateStation();
     }
   }
 
@@ -410,8 +443,11 @@ export function createGame(
     if (poi >= 0) return { poi };
     const pos = ray.ray.intersectPlane(floor, new V());
     if (pos && walkable(pos).best < 1) return { pos };
+    if (ray.intersectObject(space.gasGiant.body, false).length)
+      return { planet: true };
     return {};
   }
+  let spinning = false;
   const changeZoom = (factor: number) => {
     lastPaused = false;
     zoom = T.MathUtils.clamp(zoom * factor, 0.77, 2.9);
@@ -424,12 +460,18 @@ export function createGame(
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, new T.Vector2(e.clientX, e.clientY));
     drag = pointers.size > 1;
+    spinning = !drag && !!hit(e).planet;
     if (drag) pinch = pinchDist();
   });
   on(canvas, "pointermove", (e: PointerEvent) => {
     const p = pointers.get(e.pointerId);
     if (!p) {
-      canvas.style.cursor = Object.keys(hit(e)).length ? "pointer" : "grab";
+      const target = hit(e);
+      canvas.style.cursor = target.planet
+        ? "ew-resize"
+        : Object.keys(target).length
+          ? "pointer"
+          : "grab";
       return;
     }
     const dx = e.clientX - p.x,
@@ -443,6 +485,10 @@ export function createGame(
       const d = pinchDist();
       if (pinch > 0) changeZoom(d / pinch);
       pinch = d;
+    } else if (spinning) {
+      const radius =
+        ((space.gasGiant.size * space.backdrop.scale.x * h) / span) * scale;
+      space.gasGiant.spin(dx / radius, dy / radius);
     } else {
       yaw -= dx * 0.006;
       tilt = T.MathUtils.clamp(tilt + dy * 0.003, 0.42, 1.14);
@@ -450,9 +496,14 @@ export function createGame(
   });
   on(canvas, "pointerup", (e: PointerEvent) => {
     if (!pointers.delete(e.pointerId) || drag) return;
+    if (spinning) {
+      lastPaused = false;
+      space.gasGiant.spin(0.65, 0);
+      return;
+    }
     canvas.focus({ preventScroll: true });
     const { star, poi, pos } = hit(e);
-    if (star != null) travel(stars[star].position);
+    if (star != null) travel(stars[star].position, true);
     else if (poi != null) events.open(poi);
     else if (pos) travel(pos);
   });

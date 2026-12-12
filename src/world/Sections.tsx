@@ -78,7 +78,7 @@ function Projects() {
           </button>
         ))}
       </div>
-      <div className="rows">
+      <div className="rows project-list">
         {projects
           .filter((p) => filter === "All" || filter === p.category)
           .sort((a, b) => b.id - a.id)

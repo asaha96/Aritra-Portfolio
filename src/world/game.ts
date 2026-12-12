@@ -18,11 +18,12 @@ export function createGame(
   tall: boolean,
   events: Events,
 ) {
+  const touch = matchMedia("(pointer: coarse)").matches;
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
     alpha: false,
-    powerPreference: "high-performance",
+    powerPreference: touch ? "default" : "high-performance",
   });
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 140);
@@ -38,7 +39,8 @@ export function createGame(
     near: 0.5,
     far: 65,
   });
-  sun.shadow.mapSize.set(2048, 2048);
+  const shadowSize = touch ? 1024 : 2048;
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
   sun.shadow.normalBias = 0.027;
   sun.shadow.bias = -0.00033;
   sun.shadow.radius = 3;
@@ -93,21 +95,54 @@ export function createGame(
   const ctrl = new AbortController();
   const on = (el: EventTarget, name: string, fn: EventListener) =>
     el.addEventListener(name, fn, { signal: ctrl.signal });
+  const container = canvas.parentElement!;
+  const header = container.querySelector("header")!;
+  const identity = header.querySelector(".identity")!;
+  const actions = header.querySelector(".actions")!;
+  let topControls: DOMRect[] = [];
+  let labels: { width: number; height: number }[] = [];
+  let compact = false;
+  function measureControls() {
+    lastPaused = false;
+    topControls = [
+      identity.getBoundingClientRect(),
+      actions.getBoundingClientRect(),
+    ];
+    labels = pins.map((pin) => ({
+      width: pin.offsetWidth,
+      height: pin.offsetHeight,
+    }));
+    // Frame the entire map between the controls on shorter phones.
+    const head = header.getBoundingClientRect().bottom;
+    const bottom =
+      container.querySelector("footer")?.getBoundingClientRect().top ?? h - 60;
+    const room = Math.max(h * 0.54, bottom - head - 54);
+    span = tall
+      ? Math.max(33.5, (17.9 * h) / w, (27.7 * h) / room)
+      : Math.max(20.45, (29.7 * h) / w);
+    const unit = h / span;
+    compact = w <= 760 || h <= 510;
+    const enlarge = compact ? T.MathUtils.clamp(30 / unit, 1, 1.42) : 1;
+    player.rig.scale.setScalar(enlarge);
+    stars.forEach((star) => star.scale.setScalar(enlarge));
+  }
   function resize() {
     lastPaused = false;
     w = canvas.clientWidth;
     h = canvas.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, w < 800 ? 2 : 1.65));
+    // Cap the fragment workload on high-density screens.
+    const ratio = touch ? Math.min(1.75, Math.sqrt(1150000 / (w * h))) : 1.65;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, Math.max(1, ratio)));
     renderer.setSize(w, h, false);
     space.uniforms.aspect.value = w / h;
-    span = tall
-      ? Math.max(33.5, (17.9 * h) / w)
-      : Math.max(20.45, (29.7 * h) / w);
+    measureControls();
   }
+  const sizes = new ResizeObserver(measureControls);
+  [header, identity, actions, ...pins].forEach((node) => sizes.observe(node));
   function cameraStep(d: number) {
     angle += (yaw - angle) * d;
     const active = current >= 0;
-    const detail = active && w > 760;
+    const detail = active && !compact;
     const mag = detail ? Math.max(1.7, span / 10.1) : zoom;
     scale += (mag - scale) * d;
     const follow = T.MathUtils.clamp((scale - 1) * 1.88, 0, 1);
@@ -154,13 +189,42 @@ export function createGame(
         const a = p.clone().project(camera);
         let x = ((a.x + 1) * w) / 2,
           y = ((1 - a.y) * h) / 2;
-        const size = pins[i].offsetWidth / 2;
+        const size = labels[i].width / 2;
         const visible = x >= -15 && x <= w + 15 && y >= -80 && y < h - 26;
         x = Math.max(size + 6, Math.min(w - size - 6, x));
-        const nearHud =
-          x - size < Math.min(w * 0.49, 280) || x + size > w - 266;
-        const top = h < 520 ? 74 : w < 760 ? 104 : w < 1100 ? 126 : 144;
-        y = Math.max(y, nearHud ? top : 57);
+        const labelHeight = labels[i].height;
+        // On short, wide screens the front labels would cover the stars
+        // on the rear islands. Use the space alongside the front pair.
+        const short = h <= 510 && w > h;
+        let edge = "";
+        if (short && i && y > h * 0.36 && Math.abs(x - w / 2) > w * 0.14) {
+          const side = x < w / 2 ? -1 : 1;
+          const offset = (h / span) * scale;
+          const sideX = x + side * (size + offset * 2.05);
+          if (sideX > size + 6 && sideX < w - size - 6) {
+            edge = side < 0 ? "left" : "right";
+            x = sideX;
+            y += offset * 2.15 + labelHeight / 2;
+          }
+        }
+        if (pins[i].dataset.edge !== edge) pins[i].dataset.edge = edge;
+        if (tall && w < 380 && y < h * 0.26 && i) {
+          const gap = Math.min(w / 2 - size - 6, size + 32);
+          x = x < w / 2 ? Math.min(x, w / 2 - gap) : Math.max(x, w / 2 + gap);
+        }
+        y = Math.max(y, labelHeight + 5);
+        for (const rect of topControls) {
+          if (x - size >= rect.right + 6 || x + size <= rect.left - 6) continue;
+          const aligned =
+            x < w / 2 ? rect.right + size + 6 : rect.left - size - 6;
+          if (
+            short &&
+            y < rect.bottom + labelHeight + 6 &&
+            Math.abs(aligned - x) < size * 0.9
+          )
+            x = aligned;
+          else y = Math.max(y, rect.bottom + labelHeight + 6);
+        }
         if (visible) {
           for (let pass = 0; pass < 5; pass++) {
             if (
@@ -179,7 +243,7 @@ export function createGame(
           "translate3d(" +
           Math.round(x - size) +
           "px," +
-          Math.round(y - pins[i].offsetHeight) +
+          Math.round(y - labelHeight) +
           "px,0)";
       });
     }
@@ -328,8 +392,8 @@ export function createGame(
     walking = true;
   }
   function enter(index: number) {
-    if (current === index) return;
     lastPaused = false;
+    if (current === index) return;
     current = index;
     keys.clear();
     pointers.clear();
@@ -408,11 +472,22 @@ export function createGame(
 
   function draw(now: number) {
     frame = requestAnimationFrame(draw);
+    if (document.hidden) return;
+    const idle = !pointers.size && !keys.size && !route.length && !jump;
+    if (touch && idle && last) {
+      // Keep controls responsive while moving. Spend fewer frames on ambient
+      // animation and stop drawing behind an opaque reading panel.
+      if (compact && container.classList.contains("reading") && lastPaused)
+        return;
+      if (!reduce && now - last < 1000 / 30 - 1) return;
+    }
     const dt = Math.max(0.001, Math.min(0.05, (now - last) * 0.001));
     last = now;
     if (!reduce) time += dt;
     if (reduce && !keys.size && !route.length && !jump && lastPaused) return;
-    lastPaused = reduce;
+    lastPaused =
+      reduce ||
+      (touch && compact && idle && container.classList.contains("reading"));
     const d = reduce ? 1 : 1 - Math.exp(-7.6 * dt);
     space.uniforms.time.value = time;
     updates.forEach((update) => update(time));
@@ -431,7 +506,10 @@ export function createGame(
       return (
         s.visible &&
         Math.hypot(((pt.x - mouse.x) * w) / 2, ((pt.y - mouse.y) * h) / 2) <
-          Math.max(17, (h / span) * scale * 0.52)
+          Math.max(
+            e.pointerType === "touch" ? 23 : 17,
+            (h / span) * scale * s.scale.x * 0.52,
+          )
       );
     });
     if (star >= 0) return { star };
@@ -478,7 +556,8 @@ export function createGame(
     }
     const dx = e.clientX - p.x,
       dy = e.clientY - p.y;
-    if (!drag && Math.hypot(dx, dy) < 5) return;
+    if (!drag && Math.hypot(dx, dy) < (e.pointerType === "touch" ? 9 : 5))
+      return;
     lastPaused = false;
     drag = true;
     p.set(e.clientX, e.clientY);
@@ -564,6 +643,7 @@ export function createGame(
     },
     dispose() {
       cancelAnimationFrame(frame);
+      sizes.disconnect();
       ctrl.abort();
       k.dispose();
       renderer.dispose();

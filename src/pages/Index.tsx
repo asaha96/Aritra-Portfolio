@@ -159,6 +159,32 @@ export default function Index() {
       panel.querySelector(".scroll")?.scrollTo(0, 0);
     } else panel.close();
   }, [active, showing]);
+  // Phone keyboards often shrink the visual viewport only. Keep the form
+  // and its close button reachable without changing the size of the map.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!showing || !viewport) return;
+    const panel = dialog.current!;
+    const fit = () => {
+      const inset = window.innerHeight - viewport.height - viewport.offsetTop;
+      const typing = viewport.scale === 1 && inset > 80;
+      panel.style.setProperty("--keyboard", typing ? inset + "px" : "0px");
+      panel.style.setProperty(
+        "--available",
+        typing ? viewport.height + "px" : "100dvh",
+      );
+      if (typing && panel.contains(document.activeElement))
+        document.activeElement?.scrollIntoView({ block: "nearest" });
+    };
+    fit();
+    viewport.addEventListener("resize", fit);
+    viewport.addEventListener("scroll", fit);
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      viewport.removeEventListener("scroll", fit);
+    };
+  }, [showing]);
+
   const toggleAudio = () => {
     sound.current = !audio;
     if (sound.current) chime([523, 659, 784]);
@@ -271,9 +297,13 @@ export default function Index() {
                 </span>
               )}
             </div>
-            <button className="tips" onClick={() => setMenu(true)}>
+            <button
+              className="tips"
+              aria-label="How to play"
+              onClick={() => setMenu(true)}
+            >
               <CircleHelp size={18} />
-              How to play
+              <span>How to play</span>
             </button>
             <div className="view">
               <button
@@ -363,12 +393,11 @@ export default function Index() {
                     </div>
                     <h4>Controls</h4>
                     <p>
-                      Walk to an outer island to open its section. Tap any label
-                      to open it directly, including About me.
-                      Drag the map to orbit. Drag Jupiter to spin it. Pinch or
-                      scroll to zoom.
+                      Tap a label to open a section or tap the ground to walk.
+                      The four outer islands open as you arrive. Drag to orbit,
+                      pinch or scroll to zoom, and drag Jupiter to spin it.
                     </p>
-                    <p>
+                    <p className="keyboard-tips">
                       Use WASD or the arrow keys to move and Space to jump.
                       Escape closes a section. Press E to reopen it nearby.
                     </p>
@@ -391,10 +420,10 @@ export default function Index() {
             <div className="next">
               <button onClick={() => open((active + 4) % 5)}>
                 <ChevronLeft />
-                {names[(active + 4) % 5]}
+                <span>{names[(active + 4) % 5]}</span>
               </button>
               <button onClick={() => open((active + 1) % 5)}>
-                {names[(active + 1) % 5]}
+                <span>{names[(active + 1) % 5]}</span>
                 <ChevronRight />
               </button>
             </div>
